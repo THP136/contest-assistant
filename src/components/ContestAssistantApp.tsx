@@ -49,7 +49,8 @@ import {
 import { renderResultVideoBlob } from "@/lib/client/video-renderer";
 import { SettingsDrawer } from "./SettingsDrawer";
 
-const STORAGE_KEY = "lawvoice_settings_v2";
+const STORAGE_KEY = "lawvoice_settings_v3";
+const PREV_STORAGE_KEY = "lawvoice_settings_v2";
 
 const DEFAULT_SETTINGS: AppSettings = {
   provider: "deepseek",
@@ -59,7 +60,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   uploadMode: "hd-keyframes",
   voice: "google-vi",
   readingMode: "standard",
-  playbackRate: 1.0,
+  playbackRate: 1.5,
   pauseGapMs: 1000,
   exportRepeatCount: 1,
   autoDownloadAudio: true,
@@ -269,6 +270,7 @@ export function ContestAssistantApp() {
   useEffect(() => {
     settingsRef.current = settings;
     if (audioRef.current) {
+      audioRef.current.defaultPlaybackRate = settings.playbackRate;
       audioRef.current.playbackRate = settings.playbackRate;
     }
   }, [settings]);
@@ -288,12 +290,21 @@ export function ContestAssistantApp() {
         if (!cancelled) {
           setServerConfig(cfg);
           const saved = localStorage.getItem(STORAGE_KEY);
+          const legacy = !saved ? localStorage.getItem(PREV_STORAGE_KEY) : null;
           if (saved) {
             const parsed = JSON.parse(saved) as Partial<AppSettings>;
             setSettings((prev) => ({
               ...prev,
               model: cfg.defaultDeepSeekModel || prev.model,
               ...parsed,
+            }));
+          } else if (legacy) {
+            const parsed = JSON.parse(legacy) as Partial<AppSettings>;
+            setSettings((prev) => ({
+              ...prev,
+              model: cfg.defaultDeepSeekModel || prev.model,
+              ...parsed,
+              playbackRate: 1.5,
             }));
           } else if (cfg.defaultDeepSeekModel) {
             setSettings((prev) => ({ ...prev, model: cfg.defaultDeepSeekModel }));
@@ -527,6 +538,7 @@ export function ContestAssistantApp() {
         setWaitingAudioForId(null);
         isUnlockingRef.current = false;
         audioEl.pause();
+        audioEl.defaultPlaybackRate = settingsRef.current.playbackRate;
         audioEl.src = asset.url;
         audioEl.playbackRate = settingsRef.current.playbackRate;
         audioEl.loop = false;
@@ -1245,6 +1257,15 @@ export function ContestAssistantApp() {
         ref={audioRef}
         playsInline
         preload="auto"
+        onLoadedMetadata={(e) => {
+          if (isUnlockingRef.current) return;
+          e.currentTarget.defaultPlaybackRate = settingsRef.current.playbackRate;
+          e.currentTarget.playbackRate = settingsRef.current.playbackRate;
+        }}
+        onPlay={(e) => {
+          if (isUnlockingRef.current) return;
+          e.currentTarget.playbackRate = settingsRef.current.playbackRate;
+        }}
         onEnded={() => {
           if (isUnlockingRef.current) return;
           scheduleAdvanceToNext();
@@ -1710,7 +1731,7 @@ export function ContestAssistantApp() {
                     Tốc độ đọc ({settings.playbackRate.toFixed(2)}x)
                   </span>
                   <div className="grid grid-cols-4 gap-1">
-                    {[0.85, 1.0, 1.25, 1.5].map((r) => (
+                    {[1.0, 1.25, 1.5, 1.75].map((r) => (
                       <button
                         key={r}
                         type="button"
