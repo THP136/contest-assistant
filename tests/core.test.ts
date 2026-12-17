@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildOpenAICompatibleRequestBody,
   getDefaultDeepSeekModel,
   resolveApiKey,
 } from "../src/lib/gemini.ts";
@@ -200,6 +201,24 @@ test("DeepSeek provider resolves API key and defaults to vision-capable deepseek
       resolveApiKey("deepseek", "sk-client-override"),
       "sk-client-override"
     );
+
+    const dsBody = buildOpenAICompatibleRequestBody({
+      provider: "deepseek",
+      model: "deepseek-flash",
+      content: [{ type: "text", text: "test" }],
+      disableThinking: true,
+    });
+    assert.deepEqual(dsBody.thinking, { type: "disabled" });
+    assert.equal("response_format" in dsBody, false);
+    assert.equal(dsBody.max_tokens, 8192);
+
+    const dsThinkingBody = buildOpenAICompatibleRequestBody({
+      provider: "deepseek",
+      model: "deepseek-flash",
+      content: [{ type: "text", text: "test" }],
+      disableThinking: false,
+    });
+    assert.equal(dsThinkingBody.max_tokens, 32768);
   } finally {
     if (prevKey === undefined) delete process.env.DEEPSEEK_API_KEY;
     else process.env.DEEPSEEK_API_KEY = prevKey;

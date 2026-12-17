@@ -31,9 +31,9 @@ export async function extractKeyframesFromVideo(
     onProgress?: (pct: number) => void;
   }
 ): Promise<ExtractedKeyframes> {
-  const maxFrames = options?.maxFrames ?? 18;
-  const maxWidth = options?.maxWidth ?? 1200;
-  const maxTotalBytes = options?.maxTotalBytes ?? 3.1 * 1024 * 1024;
+  const maxFrames = options?.maxFrames ?? 12;
+  const maxWidth = options?.maxWidth ?? 1080;
+  const maxTotalBytes = options?.maxTotalBytes ?? 2.8 * 1024 * 1024;
 
   const url = URL.createObjectURL(file);
   const video = document.createElement("video");

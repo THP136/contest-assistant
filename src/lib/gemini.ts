@@ -331,6 +331,44 @@ export async function listDeepSeekModels(apiKey: string): Promise<ModelOption[]>
   }));
 }
 
+export function buildOpenAICompatibleRequestBody(params: {
+  provider: ProviderType;
+  model: string;
+  content: Array<Record<string, unknown>>;
+  disableThinking?: boolean;
+}): Record<string, unknown> {
+  const isDeepSeek = params.provider === "deepseek";
+  const isReasonerOnly = params.model.toLowerCase().includes("reasoner");
+
+  const body: Record<string, unknown> = {
+    model: params.model,
+    max_tokens: isDeepSeek && !params.disableThinking ? 32768 : 8192,
+    messages: [
+      { role: "system", content: LAW_EXAM_SYSTEM_PROMPT },
+      { role: "user", content: params.content },
+    ],
+  };
+
+  if (isDeepSeek) {
+    // DeepSeek deepseek-flash enables thinking mode by default, which can burn
+    // max_tokens in reasoning_content and leave content empty. Disabling thinking
+    // gives fast 3-8s vision answers well within Vercel's 60s timeout.
+    if (params.disableThinking && !isReasonerOnly) {
+      body.thinking = { type: "disabled" };
+      body.temperature = 0.1;
+    }
+    // Avoid DeepSeek's response_format={"type":"json_object"} quirk where
+    // non-matching output is replaced with spaces (empty content).
+  } else {
+    body.response_format = { type: "json_object" };
+    if (!isReasonerOnly) {
+      body.temperature = 0.1;
+    }
+  }
+
+  return body;
+}
+
 export async function analyzeWithOpenAICompatible(params: {
   provider: ProviderType;
   apiKey: string;
@@ -364,15 +402,24 @@ export async function analyzeWithOpenAICompatible(params: {
     {
       type: "text",
       text: params.extraInstructions?.trim()
-        ? `Hãy phân tích toàn bộ đề thi môn Pháp luật trong các khung hình theo thứ tự thời gian sau và trả về DUY NHẤT JSON hợp lệ.\nGhi chú thêm: ${params.extraInstructions.trim()}`
-        : "Hãy phân tích toàn bộ đề thi môn Pháp luật trong các khung hình theo thứ tự thời gian sau, loại bỏ câu trùng lặp, giải đáp án chính xác và trả về DUY NHẤT JSON hợp lệ.",
+        ? `Hãy phân tích toàn bộ đề thi môn Pháp luật trong các khung hình theo thứ tự thời gian sau và trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm lời giải thích ngoài JSON).\nGhi chú thêm: ${params.extraInstructions.trim()}`
+        : "Hãy phân tích toàn bộ đề thi môn Pháp luật trong các khung hình theo thứ tự thời gian sau, loại bỏ câu trùng lặp, giải đáp án chính xác và trả về DUY NHẤT một đối tượng JSON hợp lệ.",
     },
     ...params.frames.map((frame) => ({
       type: "image_url",
-      image_url: {
-        url: frame.startsWith("data:") ? frame : `data:image/jpeg;base64,${frame}`,
-        detail: "high",
-      },
+      image_url:
+        params.provider === "deepseek"
+          ? {
+              url: frame.startsWith("data:")
+                ? frame
+                : `data:image/jpeg;base64,${frame}`,
+            }
+          : {
+              url: frame.startsWith("data:")
+                ? frame
+                : `data:image/jpeg;base64,${frame}`,
+              detail: "high",
+            },
     })),
   ];
 
@@ -385,25 +432,35 @@ export async function analyzeWithOpenAICompatible(params: {
     headers["X-Title"] = "LawVoice Contest Assistant";
   }
 
-  const isReasonerOnly = model.toLowerCase().includes("reasoner");
-  const requestBody: Record<string, unknown> = {
-    model,
-    max_tokens: 8192,
-    response_format: { type: "json_object" },
-    messages: [
-      { role: "system", content: LAW_EXAM_SYSTEM_PROMPT },
-      { role: "user", content },
-    ],
+  const callChat = async (disableThinking: boolean) => {
+    const requestBody = buildOpenAICompatibleRequestBody({
+      provider: params.provider,
+      model,
+      content,
+      disableThinking,
+    });
+    return fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(requestBody),
+    });
   };
-  if (!isReasonerOnly) {
-    requestBody.temperature = 0.1;
-  }
 
-  const res = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(requestBody),
-  });
+  let res = await callChat(params.provider === "deepseek");
+
+  // If a DeepSeek alias/proxy rejects the `thinking` parameter, retry cleanly without it
+  if (!res.ok && params.provider === "deepseek" && res.status === 400) {
+    const firstErr = await res.text().catch(() => "");
+    if (/thinking/i.test(firstErr)) {
+      res = await callChat(false);
+    } else if (/image|vision|multimodal/i.test(firstErr)) {
+      throw new Error(
+        `Model DeepSeek "${model}" không hỗ trợ đọc ảnh. Hãy chọn model "deepseek-flash" trong mục Cài đặt. (Chi tiết: ${firstErr.slice(0, 220)})`
+      );
+    } else {
+      throw new Error(`Model ${model} trả lỗi 400: ${firstErr.slice(0, 400)}`);
+    }
+  }
 
   if (!res.ok) {
     const errText = await res.text().catch(() => "");
@@ -413,7 +470,7 @@ export async function analyzeWithOpenAICompatible(params: {
       /image|vision|multimodal/i.test(errText)
     ) {
       throw new Error(
-        `Model DeepSeek "${model}" không hỗ trợ đọc ảnh. Hãy chuyển sang model "deepseek-flash" trong mục Cài đặt. (Chi tiết: ${errText.slice(0, 200)})`
+        `Model DeepSeek "${model}" không hỗ trợ đọc ảnh. Hãy chọn model "deepseek-flash" trong mục Cài đặt. (Chi tiết: ${errText.slice(0, 220)})`
       );
     }
     throw new Error(
@@ -422,11 +479,48 @@ export async function analyzeWithOpenAICompatible(params: {
   }
 
   const data = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
+    choices?: Array<{
+      finish_reason?: string;
+      message?: {
+        content?: string | Array<{ type?: string; text?: string }> | null;
+        reasoning_content?: string | null;
+      };
+    }>;
+    usage?: {
+      prompt_tokens?: number;
+      completion_tokens?: number;
+    };
   };
-  const text = data.choices?.[0]?.message?.content?.trim();
+
+  const choice = data.choices?.[0];
+  const rawContent = choice?.message?.content;
+  let text = "";
+  if (typeof rawContent === "string") {
+    text = rawContent.trim();
+  } else if (Array.isArray(rawContent)) {
+    text = rawContent
+      .map((part) => (typeof part?.text === "string" ? part.text : ""))
+      .join("")
+      .trim();
+  }
+
+  // Fallback rescue: if content is empty but reasoning_content actually holds a JSON block
+  const reasoning = choice?.message?.reasoning_content?.trim() || "";
+  if (!text && reasoning) {
+    try {
+      const rescued = extractJsonFromModelText(reasoning);
+      return normalizeExamResponse(rescued);
+    } catch {
+      // fall through to detailed diagnostic error
+    }
+  }
+
   if (!text) {
-    throw new Error("Model không trả về nội dung phân tích.");
+    const diag = `finish_reason=${choice?.finish_reason || "none"}, frames=${params.frames.length}, completion_tokens=${data.usage?.completion_tokens ?? "?"}, reasoning_chars=${reasoning.length}`;
+    console.error("[analyzeWithOpenAICompatible] Empty content:", diag);
+    throw new Error(
+      `Model (${model}) trả về nội dung rỗng (${diag}). Hãy thử cắt video ngắn hơn hoặc chuyển sang model deepseek-flash.`
+    );
   }
 
   const parsed = extractJsonFromModelText(text);
