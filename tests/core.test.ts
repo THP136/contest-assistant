@@ -87,12 +87,34 @@ test("createResilientTts returns null buffer and preserves error when both provi
     { maxEdgeAttempts: 2 }
   );
 
-  const res = await tts("Câu 2, đáp án C.");
+  const res = await tts("Câu 2, đáp án C.", "vi-VN-HoaiMyNeural");
   assert.equal(res.buffer, null);
   assert.equal(res.provider, null);
   assert.equal(res.tries, 3);
   assert.match(res.error || "", /edge down/);
   assert.match(res.error || "", /google 429/);
+});
+
+test("createResilientTts skips Edge immediately when voice is google-vi", async () => {
+  let edgeCalls = 0;
+  let googleCalls = 0;
+
+  const tts = createResilientTts({
+    edge: async () => {
+      edgeCalls++;
+      return FAKE_VALID_MP3;
+    },
+    google: async () => {
+      googleCalls++;
+      return FAKE_VALID_MP3;
+    },
+  });
+
+  const res = await tts("Câu 1, đáp án A.", "google-vi");
+  assert.equal(edgeCalls, 0);
+  assert.equal(googleCalls, 1);
+  assert.equal(res.provider, "google");
+  assert.equal(res.tries, 1);
 });
 
 test("createResilientTts circuit breaker skips primary after consecutive episodes", async () => {
@@ -113,12 +135,12 @@ test("createResilientTts circuit breaker skips primary after consecutive episode
     { maxEdgeAttempts: 1, breakerThreshold: 2, breakerCooldownMs: 60_000 }
   );
 
-  await tts("Câu 1, đáp án A.");
-  await tts("Câu 2, đáp án B.");
+  await tts("Câu 1, đáp án A.", "vi-VN-HoaiMyNeural");
+  await tts("Câu 2, đáp án B.", "vi-VN-HoaiMyNeural");
   assert.equal(edgeCalls, 2);
 
   // 3rd call must skip Edge immediately because breaker is open
-  const r3 = await tts("Câu 3, đáp án C.");
+  const r3 = await tts("Câu 3, đáp án C.", "vi-VN-HoaiMyNeural");
   assert.equal(edgeCalls, 2);
   assert.equal(googleCalls, 3);
   assert.equal(r3.provider, "google");

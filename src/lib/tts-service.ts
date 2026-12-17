@@ -8,7 +8,7 @@ export const ALLOWED_VOICES: ReadonlySet<string> = new Set<TTSVoiceId>([
   "google-vi",
 ]);
 
-export const DEFAULT_TTS_VOICE: TTSVoiceId = "vi-VN-HoaiMyNeural";
+export const DEFAULT_TTS_VOICE: TTSVoiceId = "google-vi";
 
 export interface TtsSynthesisResult {
   buffer: Buffer | null;

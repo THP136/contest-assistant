@@ -79,7 +79,7 @@ export function SettingsDrawer({
         provider === "gemini"
           ? serverConfig.defaultGeminiModel || "gemini-2.5-flash"
           : presetList[0]?.id || "",
-      uploadMode: provider === "gemini" ? "native-video" : "hd-keyframes",
+      uploadMode: "hd-keyframes",
     });
   };
 
@@ -213,8 +213,8 @@ export function SettingsDrawer({
               </button>
             </div>
             <p className="mt-1.5 text-[11px] text-slate-400">
-              Khuyến nghị: Dùng <strong className="text-slate-200">Google Gemini API Key</strong>{" "}
-              (hỗ trợ xem trực tiếp file video + âm thanh lên tới 2GB qua Gemini Files API).
+              Chỉ cần <strong className="text-slate-200">API Key của bất kỳ model nào đọc được ảnh (Vision)</strong>{" "}
+              như Gemini, GPT-4o, Claude, Qwen-VL... vì app tự tách video thành các khung hình nét HD.
             </p>
           </div>
 

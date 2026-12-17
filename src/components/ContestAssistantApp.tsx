@@ -56,13 +56,13 @@ const DEFAULT_SETTINGS: AppSettings = {
   apiKey: "",
   customBaseUrl: "",
   model: "gemini-2.5-flash",
-  uploadMode: "native-video",
-  voice: "vi-VN-HoaiMyNeural",
+  uploadMode: "hd-keyframes",
+  voice: "google-vi",
   readingMode: "standard",
   playbackRate: 1.0,
   pauseGapMs: 1000,
   exportRepeatCount: 1,
-  autoDownloadAudio: false,
+  autoDownloadAudio: true,
   autoPlayAfterAnalyze: true,
 };
 
