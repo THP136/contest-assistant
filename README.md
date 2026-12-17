@@ -10,12 +10,15 @@
 
 ## Biến môi trường trên Vercel
 
-Thêm trong **Vercel Project → Settings → Environment Variables** (hoặc dùng CLI `npx vercel env add GEMINI_API_KEY`):
+Thêm trong **Vercel Project → Settings → Environment Variables** (hoặc dùng CLI `npx vercel env add DEEPSEEK_API_KEY`):
 
 ```bash
-GEMINI_API_KEY=AIzaSy...
+DEEPSEEK_API_KEY=sk-...
+DEFAULT_DEEPSEEK_MODEL=deepseek-flash
+
+# Tuỳ chọn nhà cung cấp khác:
+GEMINI_API_KEY=
 DEFAULT_GEMINI_MODEL=gemini-2.5-flash
-# Tuỳ chọn nếu dùng OpenRouter hoặc OpenAI:
 OPENROUTER_API_KEY=
 OPENAI_API_KEY=
 ```

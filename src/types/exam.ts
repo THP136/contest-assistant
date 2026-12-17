@@ -1,4 +1,4 @@
-export type ProviderType = "gemini" | "openrouter" | "openai" | "custom";
+export type ProviderType = "deepseek" | "gemini" | "openrouter" | "openai" | "custom";
 
 export type UploadMode = "native-video" | "hd-keyframes";
 
@@ -57,9 +57,11 @@ export interface AppSettings {
 }
 
 export interface ServerConfigStatus {
+  hasDeepSeekKey: boolean;
   hasGeminiKey: boolean;
   hasOpenAIKey: boolean;
   hasOpenRouterKey: boolean;
+  defaultDeepSeekModel: string;
   defaultGeminiModel: string;
 }
 

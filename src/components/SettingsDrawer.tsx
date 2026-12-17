@@ -29,8 +29,12 @@ interface SettingsDrawerProps {
 }
 
 const DEFAULT_MODELS: Record<ProviderType, ModelOption[]> = {
+  deepseek: [
+    { id: "deepseek-flash", label: "DeepSeek Flash (Vision · Khuyên dùng)" },
+    { id: "deepseek-v4-flash", label: "DeepSeek V4 Flash (Alias Vision)" },
+  ],
   gemini: [
-    { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Nhanh · Video gốc)" },
+    { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Nhanh · Ảnh/Video)" },
     { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro (Suy luận luật sâu)" },
     { id: "gemini-3-flash-preview", label: "Gemini 3 Flash Preview" },
   ],
@@ -45,7 +49,7 @@ const DEFAULT_MODELS: Record<ProviderType, ModelOption[]> = {
     { id: "gpt-4o-mini", label: "GPT-4o mini (Tiết kiệm)" },
     { id: "gpt-4.1", label: "GPT-4.1" },
   ],
-  custom: [{ id: "gemini-2.5-flash", label: "Nhập tên model tuỳ chỉnh bên dưới" }],
+  custom: [{ id: "deepseek-flash", label: "Nhập tên model tuỳ chỉnh bên dưới" }],
 };
 
 export function SettingsDrawer({
@@ -65,6 +69,7 @@ export function SettingsDrawer({
   if (!open) return null;
 
   const hasServerKeyForProvider =
+    (settings.provider === "deepseek" && serverConfig.hasDeepSeekKey) ||
     (settings.provider === "gemini" && serverConfig.hasGeminiKey) ||
     (settings.provider === "openrouter" && serverConfig.hasOpenRouterKey) ||
     (settings.provider === "openai" && serverConfig.hasOpenAIKey);
@@ -76,9 +81,11 @@ export function SettingsDrawer({
     onChange({
       provider,
       model:
-        provider === "gemini"
-          ? serverConfig.defaultGeminiModel || "gemini-2.5-flash"
-          : presetList[0]?.id || "",
+        provider === "deepseek"
+          ? serverConfig.defaultDeepSeekModel || "deepseek-flash"
+          : provider === "gemini"
+            ? serverConfig.defaultGeminiModel || "gemini-2.5-flash"
+            : presetList[0]?.id || "",
       uploadMode: "hd-keyframes",
     });
   };
@@ -146,10 +153,11 @@ export function SettingsDrawer({
             <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-400">
               Nhà cung cấp AI
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {(
                 [
-                  { id: "gemini", name: "Gemini (Video)" },
+                  { id: "deepseek", name: "DeepSeek" },
+                  { id: "gemini", name: "Gemini" },
                   { id: "openrouter", name: "OpenRouter" },
                   { id: "openai", name: "OpenAI" },
                   { id: "custom", name: "Custom URL" },
@@ -193,9 +201,11 @@ export function SettingsDrawer({
                 placeholder={
                   hasServerKeyForProvider
                     ? "Để trống sẽ tự dùng API Key trên server Vercel..."
-                    : settings.provider === "gemini"
-                      ? "AIzaSy... (Lấy miễn phí tại aistudio.google.com)"
-                      : "sk-... (Dán API Key vào đây)"
+                    : settings.provider === "deepseek"
+                      ? "sk-... (DeepSeek API Key tại platform.deepseek.com)"
+                      : settings.provider === "gemini"
+                        ? "AIzaSy... (Lấy tại aistudio.google.com)"
+                        : "sk-... (Dán API Key vào đây)"
                 }
                 className="w-full rounded-xl border border-slate-700/80 bg-slate-950/90 px-3.5 py-3 pr-11 text-sm text-white placeholder:text-slate-500 focus:border-amber-500 focus:outline-none font-mono"
               />
@@ -213,8 +223,17 @@ export function SettingsDrawer({
               </button>
             </div>
             <p className="mt-1.5 text-[11px] text-slate-400">
-              Chỉ cần <strong className="text-slate-200">API Key của bất kỳ model nào đọc được ảnh (Vision)</strong>{" "}
-              như Gemini, GPT-4o, Claude, Qwen-VL... vì app tự tách video thành các khung hình nét HD.
+              {settings.provider === "deepseek" ? (
+                <>
+                  Dùng model <strong className="text-amber-300 font-mono">deepseek-flash</strong>{" "}
+                  (hỗ trợ đọc ảnh Vision trực tiếp từ khung hình video đề thi, không dùng <span className="font-mono">deepseek-chat</span> chỉ đọc chữ).
+                </>
+              ) : (
+                <>
+                  Chỉ cần <strong className="text-slate-200">API Key của bất kỳ model nào đọc được ảnh (Vision)</strong>{" "}
+                  như DeepSeek Flash, Gemini, GPT-4o, Claude, Qwen-VL... vì app tự tách video thành các khung hình nét HD.
+                </>
+              )}
             </p>
           </div>
 

@@ -49,13 +49,13 @@ import {
 import { renderResultVideoBlob } from "@/lib/client/video-renderer";
 import { SettingsDrawer } from "./SettingsDrawer";
 
-const STORAGE_KEY = "lawvoice_settings_v1";
+const STORAGE_KEY = "lawvoice_settings_v2";
 
 const DEFAULT_SETTINGS: AppSettings = {
-  provider: "gemini",
+  provider: "deepseek",
   apiKey: "",
   customBaseUrl: "",
-  model: "gemini-2.5-flash",
+  model: "deepseek-flash",
   uploadMode: "hd-keyframes",
   voice: "google-vi",
   readingMode: "standard",
@@ -168,9 +168,11 @@ export function ContestAssistantApp() {
   // Settings & server config
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [serverConfig, setServerConfig] = useState<ServerConfigStatus>({
+    hasDeepSeekKey: false,
     hasGeminiKey: false,
     hasOpenAIKey: false,
     hasOpenRouterKey: false,
+    defaultDeepSeekModel: "deepseek-flash",
     defaultGeminiModel: "gemini-2.5-flash",
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -289,11 +291,11 @@ export function ContestAssistantApp() {
             const parsed = JSON.parse(saved) as Partial<AppSettings>;
             setSettings((prev) => ({
               ...prev,
-              model: cfg.defaultGeminiModel || prev.model,
+              model: cfg.defaultDeepSeekModel || prev.model,
               ...parsed,
             }));
-          } else if (cfg.defaultGeminiModel) {
-            setSettings((prev) => ({ ...prev, model: cfg.defaultGeminiModel }));
+          } else if (cfg.defaultDeepSeekModel) {
+            setSettings((prev) => ({ ...prev, model: cfg.defaultDeepSeekModel }));
           }
         }
       } catch {
@@ -344,6 +346,8 @@ export function ContestAssistantApp() {
 
   const hasConfiguredKey = useMemo(() => {
     if (settings.apiKey.trim()) return true;
+    if (settings.provider === "deepseek" && serverConfig.hasDeepSeekKey)
+      return true;
     if (settings.provider === "gemini" && serverConfig.hasGeminiKey) return true;
     if (settings.provider === "openrouter" && serverConfig.hasOpenRouterKey)
       return true;
@@ -1321,7 +1325,7 @@ export function ContestAssistantApp() {
                   Chạm để chọn hoặc quay video đề thi
                 </span>
                 <span className="mt-1 text-xs text-slate-400">
-                  MP4, MOV, WebM · Tải trực tiếp lên Gemini API không lo giới hạn 4.5MB
+                  MP4, MOV, WebM · Tự trích ảnh nét HD gửi lên DeepSeek Flash / Gemini / GPT-4o
                 </span>
               </button>
             ) : (

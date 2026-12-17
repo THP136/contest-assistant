@@ -1,12 +1,17 @@
-import type { ModelOption, ProviderType } from "../types/exam";
+import type { ModelOption, ProviderType } from "../types/exam.ts";
 import {
   GEMINI_RESPONSE_SCHEMA,
   LAW_EXAM_SYSTEM_PROMPT,
   extractJsonFromModelText,
   normalizeExamResponse,
-} from "./law-prompt";
+} from "./law-prompt.ts";
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com";
+const DEEPSEEK_BASE = "https://api.deepseek.com";
+
+export function getDefaultDeepSeekModel(): string {
+  return process.env.DEFAULT_DEEPSEEK_MODEL?.trim() || "deepseek-flash";
+}
 
 export function getDefaultGeminiModel(): string {
   return process.env.DEFAULT_GEMINI_MODEL?.trim() || "gemini-2.5-flash";
@@ -19,6 +24,9 @@ export function resolveApiKey(
   const trimmed = clientKey?.trim();
   if (trimmed) return trimmed;
 
+  if (provider === "deepseek") {
+    return process.env.DEEPSEEK_API_KEY?.trim() || "";
+  }
   if (provider === "gemini") {
     return process.env.GEMINI_API_KEY?.trim() || "";
   }
@@ -292,6 +300,37 @@ export async function analyzeWithGemini(params: {
   return normalizeExamResponse(parsed);
 }
 
+export async function listDeepSeekModels(apiKey: string): Promise<ModelOption[]> {
+  const res = await fetch(`${DEEPSEEK_BASE}/models`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(
+      `Không tải được danh sách model DeepSeek (${res.status}): ${errText.slice(0, 250)}`
+    );
+  }
+
+  const json = (await res.json()) as {
+    data?: Array<{ id?: string }>;
+  };
+
+  const rawIds = (json.data || [])
+    .map((m) => m.id?.trim() || "")
+    .filter(Boolean);
+
+  // Ensure deepseek-flash is featured first for vision tasks
+  const unique = Array.from(new Set(["deepseek-flash", ...rawIds]));
+  return unique.map((id) => ({
+    id,
+    label:
+      id === "deepseek-flash"
+        ? "DeepSeek Flash (Vision · Khuyên dùng cho video/ảnh)"
+        : id,
+  }));
+}
+
 export async function analyzeWithOpenAICompatible(params: {
   provider: ProviderType;
   apiKey: string;
@@ -302,18 +341,24 @@ export async function analyzeWithOpenAICompatible(params: {
 }) {
   if (!params.frames || params.frames.length === 0) {
     throw new Error(
-      "Chế độ OpenAI / OpenRouter cần các khung hình HD trích từ video."
+      "Chế độ đọc ảnh cần các khung hình HD trích từ video."
     );
   }
 
   const defaultBase =
-    params.provider === "openrouter"
-      ? "https://openrouter.ai/api/v1"
-      : "https://api.openai.com/v1";
+    params.provider === "deepseek"
+      ? DEEPSEEK_BASE
+      : params.provider === "openrouter"
+        ? "https://openrouter.ai/api/v1"
+        : "https://api.openai.com/v1";
   const baseUrl = (params.baseUrl?.trim() || defaultBase).replace(/\/+$/, "");
   const model =
     params.model?.trim() ||
-    (params.provider === "openrouter" ? "google/gemini-2.5-flash" : "gpt-4o");
+    (params.provider === "deepseek"
+      ? getDefaultDeepSeekModel()
+      : params.provider === "openrouter"
+        ? "google/gemini-2.5-flash"
+        : "gpt-4o");
 
   const content: Array<Record<string, unknown>> = [
     {
@@ -326,6 +371,7 @@ export async function analyzeWithOpenAICompatible(params: {
       type: "image_url",
       image_url: {
         url: frame.startsWith("data:") ? frame : `data:image/jpeg;base64,${frame}`,
+        detail: "high",
       },
     })),
   ];
@@ -339,22 +385,37 @@ export async function analyzeWithOpenAICompatible(params: {
     headers["X-Title"] = "LawVoice Contest Assistant";
   }
 
+  const isReasonerOnly = model.toLowerCase().includes("reasoner");
+  const requestBody: Record<string, unknown> = {
+    model,
+    max_tokens: 8192,
+    response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: LAW_EXAM_SYSTEM_PROMPT },
+      { role: "user", content },
+    ],
+  };
+  if (!isReasonerOnly) {
+    requestBody.temperature = 0.1;
+  }
+
   const res = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
     headers,
-    body: JSON.stringify({
-      model,
-      temperature: 0.1,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: LAW_EXAM_SYSTEM_PROMPT },
-        { role: "user", content },
-      ],
-    }),
+    body: JSON.stringify(requestBody),
   });
 
   if (!res.ok) {
     const errText = await res.text().catch(() => "");
+    if (
+      params.provider === "deepseek" &&
+      res.status === 400 &&
+      /image|vision|multimodal/i.test(errText)
+    ) {
+      throw new Error(
+        `Model DeepSeek "${model}" không hỗ trợ đọc ảnh. Hãy chuyển sang model "deepseek-flash" trong mục Cài đặt. (Chi tiết: ${errText.slice(0, 200)})`
+      );
+    }
     throw new Error(
       `Model ${model} trả lỗi ${res.status}: ${errText.slice(0, 400)}`
     );

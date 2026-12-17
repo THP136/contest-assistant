@@ -3,6 +3,7 @@ import {
   analyzeWithGemini,
   analyzeWithOpenAICompatible,
   deleteGeminiFile,
+  getDefaultDeepSeekModel,
   getDefaultGeminiModel,
   resolveApiKey,
 } from "@/lib/gemini";
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
       extraInstructions?: string;
     };
 
-    const provider: ProviderType = body.provider || "gemini";
+    const provider: ProviderType = body.provider || "deepseek";
     const apiKey = resolveApiKey(provider, body.apiKey);
     if (!apiKey) {
       return NextResponse.json(
@@ -41,11 +42,13 @@ export async function POST(req: NextRequest) {
 
     const model =
       body.model?.trim() ||
-      (provider === "gemini"
-        ? getDefaultGeminiModel()
-        : provider === "openrouter"
-          ? "google/gemini-2.5-flash"
-          : "gpt-4o");
+      (provider === "deepseek"
+        ? getDefaultDeepSeekModel()
+        : provider === "gemini"
+          ? getDefaultGeminiModel()
+          : provider === "openrouter"
+            ? "google/gemini-2.5-flash"
+            : "gpt-4o");
 
     if (provider === "gemini" && body.geminiFileName) {
       cleanupApiKey = apiKey;

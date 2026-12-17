@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  getDefaultDeepSeekModel,
+  resolveApiKey,
+} from "../src/lib/gemini.ts";
+import {
   buildSpokenScript,
   extractJsonFromModelText,
   normalizeExamResponse,
@@ -184,4 +188,20 @@ test("extractJsonFromModelText & normalizeExamResponse parse fenced JSON and sor
     buildSpokenScript(normalized.questions[1], "detailed"),
     /Điều 623 BLDS 2015/
   );
+});
+
+test("DeepSeek provider resolves API key and defaults to vision-capable deepseek-flash", () => {
+  const prevKey = process.env.DEEPSEEK_API_KEY;
+  process.env.DEEPSEEK_API_KEY = "sk-server-deepseek-test";
+  try {
+    assert.equal(getDefaultDeepSeekModel(), "deepseek-flash");
+    assert.equal(resolveApiKey("deepseek", ""), "sk-server-deepseek-test");
+    assert.equal(
+      resolveApiKey("deepseek", "sk-client-override"),
+      "sk-client-override"
+    );
+  } finally {
+    if (prevKey === undefined) delete process.env.DEEPSEEK_API_KEY;
+    else process.env.DEEPSEEK_API_KEY = prevKey;
+  }
 });

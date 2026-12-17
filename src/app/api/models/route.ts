@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listGeminiModels, resolveApiKey } from "@/lib/gemini";
+import { listDeepSeekModels, listGeminiModels, resolveApiKey } from "@/lib/gemini";
 import type { ProviderType } from "@/types/exam";
 
 export const maxDuration = 20;
@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
       provider?: ProviderType;
       apiKey?: string;
     };
-    const provider: ProviderType = body.provider || "gemini";
+    const provider: ProviderType = body.provider || "deepseek";
     const apiKey = resolveApiKey(provider, body.apiKey);
 
     if (!apiKey) {
@@ -18,6 +18,11 @@ export async function POST(req: NextRequest) {
         { error: "Vui lòng nhập API Key hoặc cấu hình biến môi trường trên Vercel." },
         { status: 400 }
       );
+    }
+
+    if (provider === "deepseek") {
+      const models = await listDeepSeekModels(apiKey);
+      return NextResponse.json({ models });
     }
 
     if (provider === "gemini") {
