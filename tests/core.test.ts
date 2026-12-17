@@ -210,7 +210,7 @@ test("DeepSeek provider resolves API key and defaults to vision-capable deepseek
     });
     assert.deepEqual(dsBody.thinking, { type: "disabled" });
     assert.equal("response_format" in dsBody, false);
-    assert.equal(dsBody.max_tokens, 8192);
+    assert.equal(dsBody.max_tokens, 16384);
 
     const dsThinkingBody = buildOpenAICompatibleRequestBody({
       provider: "deepseek",
@@ -223,4 +223,35 @@ test("DeepSeek provider resolves API key and defaults to vision-capable deepseek
     if (prevKey === undefined) delete process.env.DEEPSEEK_API_KEY;
     else process.env.DEEPSEEK_API_KEY = prevKey;
   }
+});
+
+test("extractJsonFromModelText repairs missing array commas, unescaped quotes, and truncated output", () => {
+  // Reproduces exact error from user screenshot: missing comma after array element + truncated final stub
+  const broken = `{
+    "examTitle": "Đề thi Pháp luật",
+    "questions": [
+      {
+        "number": 1,
+        "question": "Quy định "từ đủ" 18 tuổi là của luật nào?",
+        "answerLetter": "A",
+        "answerText": "Luật Hôn nhân và Gia đình 2014"
+      }
+      {
+        "number": 2,
+        "question": "Thời hiệu chia di sản bất động sản?",
+        "answerLetter": "C",
+        "answerText": "30 năm"
+      },
+      {
+        "number": 3,
+        "question": "Câu bị cắt dở do h`;
+
+  const parsed = extractJsonFromModelText(broken);
+  const normalized = normalizeExamResponse(parsed);
+
+  assert.equal(normalized.questions.length, 2);
+  assert.equal(normalized.questions[0].number, 1);
+  assert.equal(normalized.questions[0].answerLetter, "A");
+  assert.equal(normalized.questions[1].number, 2);
+  assert.equal(normalized.questions[1].answerLetter, "C");
 });

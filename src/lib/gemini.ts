@@ -342,7 +342,7 @@ export function buildOpenAICompatibleRequestBody(params: {
 
   const body: Record<string, unknown> = {
     model: params.model,
-    max_tokens: isDeepSeek && !params.disableThinking ? 32768 : 8192,
+    max_tokens: isDeepSeek ? (params.disableThinking ? 16384 : 32768) : 8192,
     messages: [
       { role: "system", content: LAW_EXAM_SYSTEM_PROMPT },
       { role: "user", content: params.content },

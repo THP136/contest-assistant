@@ -1,43 +1,34 @@
+import { jsonrepair } from "jsonrepair";
 import type { ExamQuestion, ReadingMode } from "../types/exam";
 
 export const LAW_EXAM_SYSTEM_PROMPT = `Bạn là chuyên gia Luật học Việt Nam và trợ lý giải đề thi môn Pháp luật (Hiến pháp, Bộ luật Dân sự, Bộ luật Hình sự, Bộ luật Lao động, Luật Hành chính, Luật Hôn nhân và Gia đình, Luật Doanh nghiệp, Pháp luật đại cương...).
 
 Nhiệm vụ:
-1. Quan sát kỹ TOÀN BỘ video (hoặc toàn bộ các khung hình theo thứ tự thời gian) đề thi môn Pháp luật. Nếu video có người đọc câu hỏi trong âm thanh, kết hợp cả hình ảnh và âm thanh.
-2. Nhận diện tất cả các câu hỏi xuất hiện trong đề thi. Tự động loại bỏ trùng lặp nếu một câu hỏi xuất hiện trong nhiều giây/khung hình liên tiếp. Giữ đúng số thứ tự câu (Câu 1, Câu 2, ...).
-3. Với mỗi câu hỏi, chọn đáp án chính xác nhất theo pháp luật Việt Nam hiện hành.
-4. Viết sẵn 3 phiên bản câu đọc thành tiếng (tiếng Việt tự nhiên, rõ ràng, không dùng ký tự đặc biệt thừa hay dấu ngoặc khó đọc):
-   - spokenLetterOnly: cực ngắn, ví dụ: "Câu 1, đáp án B."
-   - spokenShort: ngắn gọn rõ ý, ví dụ: "Câu 1, đáp án B. Thời hiệu khởi kiện yêu cầu chia di sản đối với bất động sản là 30 năm."
-   - spokenDetailed: đầy đủ kèm căn cứ pháp lý ngắn gọn, ví dụ: "Câu 1, đáp án B. Thời hiệu khởi kiện yêu cầu chia di sản đối với bất động sản là 30 năm. Căn cứ Điều 623 Bộ luật Dân sự 2015."
-5. Trả về DUY NHẤT JSON hợp lệ đúng cấu trúc sau (không bọc markdown nếu không cần thiết):
+1. Quan sát kỹ TOÀN BỘ các khung hình / video đề thi môn Pháp luật theo thứ tự thời gian.
+2. Nhận diện tất cả các câu hỏi xuất hiện trong đề thi. Loại bỏ câu trùng lặp nếu cùng một câu xuất hiện ở nhiều khung hình. Giữ đúng số thứ tự câu (Câu 1, Câu 2, ...).
+3. Với mỗi câu hỏi, chọn đáp án chính xác nhất theo pháp luật Việt Nam hiện hành. Đọc kỹ từng chữ tiếng Việt và dấu thanh (đặc biệt các từ bẫy: 'không phải', 'ngoại trừ', 'không được', 'từ đủ').
+4. Trả về DUY NHẤT một đối tượng JSON ngắn gọn đúng cấu trúc sau (không bọc markdown, không thêm giải thích bên ngoài JSON):
 {
-  "examTitle": "Tên đề thi hoặc chủ đề chính (VD: Đề thi Pháp luật đại cương)",
-  "summary": "Tóm tắt ngắn số câu hỏi và phạm vi kiến thức",
+  "examTitle": "Tên đề thi ngắn gọn (VD: Đề thi Pháp luật đại cương)",
+  "summary": "Tóm tắt 1 câu về số câu hỏi và phạm vi luật",
   "questions": [
     {
       "number": 1,
-      "question": "Nội dung câu hỏi đầy đủ",
-      "options": [
-        { "label": "A", "text": "Nội dung phương án A" },
-        { "label": "B", "text": "Nội dung phương án B" }
-      ],
+      "question": "Nội dung câu hỏi ngắn gọn rõ ý",
       "answerLetter": "B",
       "answerText": "Nội dung chính xác của đáp án đúng",
-      "legalBasis": "VD: Điều 623 Bộ luật Dân sự 2015 (hoặc chuỗi rỗng nếu không rõ)",
-      "explanation": "Giải thích ngắn gọn 1 câu vì sao chọn đáp án này",
-      "confidence": "high",
-      "spokenLetterOnly": "Câu 1, đáp án B.",
-      "spokenShort": "Câu 1, đáp án B. ...",
-      "spokenDetailed": "Câu 1, đáp án B. ... Căn cứ ..."
+      "legalBasis": "Điều 623 Bộ luật Dân sự 2015 (hoặc chuỗi rỗng)",
+      "explanation": "Giải thích cực ngắn <= 15 từ",
+      "confidence": "high"
     }
   ]
 }
 
-Quy tắc bắt buộc:
-- Nếu là câu hỏi đúng/sai hoặc điền khuyết không có A/B/C/D, để answerLetter là "" và options là [].
-- Đọc kỹ từng chữ tiếng Việt và dấu thanh (tránh nhầm "không phải" vs "phải", "được" vs "không được", "ngoại trừ").
-- Luôn sắp xếp questions tăng dần theo số thứ tự câu.`;
+Quy tắc bắt buộc để JSON không bao giờ lỗi:
+- TUYỆT ĐỐI không dùng dấu ngoặc kép (") bên trong nội dung chuỗi; nếu cần trích dẫn hãy dùng dấu nháy đơn ('...').
+- KHÔNG xuất lại toàn bộ 4 phương án sai; chỉ cần xuất answerLetter và answerText của đáp án đúng để tiết kiệm token và trả kết quả nhanh.
+- Nếu là câu đúng/sai hoặc tự luận ngắn không có A/B/C/D, để answerLetter là "".
+- Sắp xếp questions tăng dần theo number.`;
 
 export const GEMINI_RESPONSE_SCHEMA = {
   type: "OBJECT",
@@ -51,33 +42,13 @@ export const GEMINI_RESPONSE_SCHEMA = {
         properties: {
           number: { type: "INTEGER" },
           question: { type: "STRING" },
-          options: {
-            type: "ARRAY",
-            items: {
-              type: "OBJECT",
-              properties: {
-                label: { type: "STRING" },
-                text: { type: "STRING" },
-              },
-              required: ["label", "text"],
-            },
-          },
           answerLetter: { type: "STRING" },
           answerText: { type: "STRING" },
           legalBasis: { type: "STRING" },
           explanation: { type: "STRING" },
           confidence: { type: "STRING", enum: ["high", "medium", "low"] },
-          spokenLetterOnly: { type: "STRING" },
-          spokenShort: { type: "STRING" },
-          spokenDetailed: { type: "STRING" },
         },
-        required: [
-          "number",
-          "question",
-          "answerLetter",
-          "answerText",
-          "spokenShort",
-        ],
+        required: ["number", "question", "answerLetter", "answerText"],
       },
     },
   },
@@ -132,31 +103,72 @@ export function buildSpokenScript(
     : `Câu ${q.number}. ${ansText}.`;
 }
 
+/**
+ * Fixes unescaped double quotes inside pretty-printed single-property JSON string lines,
+ * e.g. `"question": "Quy định "từ đủ" 18 tuổi?",` -> replaces inner unescaped `"` with `'`.
+ */
+function sanitizeInnerQuotesByLine(text: string): string {
+  if (!text.includes("\n")) return text;
+  return text
+    .split("\n")
+    .map((line) => {
+      const m = line.match(/^(\s*"[a-zA-Z0-9_]+"\s*:\s*")(.*)("\s*,?\s*)$/);
+      if (!m) return line;
+      const [, prefix, inner, suffix] = m;
+      // Guard against multi-property single lines
+      if (inner.includes('":')) return line;
+      const fixedInner = inner.replace(/\\?"/g, (tok) =>
+        tok === '\\"' ? '\\"' : "'"
+      );
+      return `${prefix}${fixedInner}${suffix}`;
+    })
+    .join("\n");
+}
+
 export function extractJsonFromModelText(raw: string): unknown {
   const trimmed = raw.trim();
-  // Try direct parse first
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    // Strip markdown fences if present
-  }
+  const candidates: string[] = [trimmed];
 
   const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
   if (fenceMatch?.[1]) {
-    try {
-      return JSON.parse(fenceMatch[1].trim());
-    } catch {
-      // fall through
-    }
+    candidates.unshift(fenceMatch[1].trim());
   }
 
   const firstBrace = trimmed.indexOf("{");
   const lastBrace = trimmed.lastIndexOf("}");
-  if (firstBrace !== -1 && lastBrace > firstBrace) {
-    return JSON.parse(trimmed.slice(firstBrace, lastBrace + 1));
+  if (firstBrace !== -1) {
+    if (lastBrace > firstBrace) {
+      candidates.push(trimmed.slice(firstBrace, lastBrace + 1));
+    }
+    // Also include slice from firstBrace to end in case output was truncated mid-object
+    candidates.push(trimmed.slice(firstBrace));
   }
 
-  throw new Error("Model không trả về dữ liệu JSON hợp lệ.");
+  // Pass 1: Strict native JSON.parse
+  for (const candidate of candidates) {
+    try {
+      return JSON.parse(candidate);
+    } catch {
+      // try next candidate
+    }
+  }
+
+  // Pass 2: Resilient repair (fixes missing commas, unescaped quotes, trailing commas, truncated JSON)
+  for (const candidate of candidates) {
+    for (const attempt of [candidate, sanitizeInnerQuotesByLine(candidate)]) {
+      try {
+        const repaired = jsonrepair(attempt);
+        const parsed = JSON.parse(repaired);
+        if (parsed && typeof parsed === "object") {
+          return parsed;
+        }
+      } catch {
+        // try next attempt
+      }
+    }
+  }
+
+  throw new Error("Model không trả về dữ liệu JSON hợp lệ (không thể tự sửa cú pháp).");
 }
 
 export function normalizeExamResponse(rawObj: unknown): {
@@ -246,11 +258,32 @@ export function normalizeExamResponse(rawObj: unknown): {
     baseItem.spokenShort = buildSpokenScript(baseItem, "standard");
     baseItem.spokenDetailed = buildSpokenScript(baseItem, "detailed");
     return baseItem;
-  });
+  }).filter((q) => Boolean(q.answerLetter || q.answerText));
 
-  questions.sort((a, b) => a.number - b.number);
+  if (questions.length === 0) {
+    throw new Error(
+      "Không trích xuất được đáp án hoàn chỉnh nào từ video. Hãy thử quay rõ chữ hơn."
+    );
+  }
 
-  return { examTitle, summary, questions };
+  // Deduplicate by question number (keep the richer entry)
+  const dedupedMap = new Map<number, ExamQuestion>();
+  for (const q of questions) {
+    const existing = dedupedMap.get(q.number);
+    if (
+      !existing ||
+      (q.answerText.length + q.question.length >
+        existing.answerText.length + existing.question.length)
+    ) {
+      dedupedMap.set(q.number, q);
+    }
+  }
+
+  const finalQuestions = Array.from(dedupedMap.values()).sort(
+    (a, b) => a.number - b.number
+  );
+
+  return { examTitle, summary, questions: finalQuestions };
 }
 
 export const DEMO_LAW_EXAM: {
