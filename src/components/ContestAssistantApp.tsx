@@ -758,13 +758,24 @@ export function ContestAssistantApp() {
     [rebuildCombinedAudio, waitingAudioForId]
   );
 
-  // Select video file
+  // Open file picker & synchronously unlock mobile audio inside the tap gesture
+  const openFilePicker = () => {
+    if (isBusy) return;
+    unlockMediaForMobile();
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+      fileInputRef.current.click();
+    }
+  };
+
+  // Select video file -> immediately auto-analyze & start reading!
   const handleSelectFile = (file: File | null) => {
-    if (!file) return;
+    if (!file || isBusy) return;
     if (!file.type.startsWith("video/") && !/\.(mp4|mov|webm|m4v|mkv)$/i.test(file.name)) {
       setErrorMsg("Vui lòng chọn file video (.mp4, .mov, .webm...).");
       return;
     }
+    unlockMediaForMobile();
     setErrorMsg("");
     setInfoNotice("");
     setVideoFile(file);
@@ -772,11 +783,13 @@ export function ContestAssistantApp() {
       if (prev) URL.revokeObjectURL(prev);
       return URL.createObjectURL(file);
     });
+    void handleAnalyzeVideo(file);
   };
 
-  // Main Analyze Pipeline
-  const handleAnalyzeVideo = async () => {
-    if (!videoFile) {
+  // Main Analyze Pipeline (auto-triggered on upload or manual retry)
+  const handleAnalyzeVideo = async (overrideFile?: File) => {
+    const targetFile = overrideFile ?? videoFile;
+    if (!targetFile) {
       setErrorMsg("Hãy chọn hoặc quay một video đề thi môn Pháp luật trước.");
       return;
     }
@@ -789,7 +802,7 @@ export function ContestAssistantApp() {
       return;
     }
 
-    // CRITICAL: Unlock mobile audio synchronously inside the user's button tap!
+    // CRITICAL: Unlock mobile audio synchronously inside the user gesture!
     unlockMediaForMobile();
     stopPlayback();
     setErrorMsg("");
@@ -818,9 +831,9 @@ export function ContestAssistantApp() {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              fileName: videoFile.name,
-              fileSize: videoFile.size,
-              mimeType: videoFile.type || "video/mp4",
+              fileName: targetFile.name,
+              fileSize: targetFile.size,
+              mimeType: targetFile.type || "video/mp4",
               apiKey: settings.apiKey,
             }),
           });
@@ -835,7 +848,7 @@ export function ContestAssistantApp() {
           setStageMessage("Đang tải video gốc trực tiếp lên Gemini Files API...");
           const uploaded = await uploadFileToGeminiWithProgress(
             initData.uploadUrl,
-            videoFile,
+            targetFile,
             setUploadPct
           );
 
@@ -892,7 +905,7 @@ export function ContestAssistantApp() {
         if (!nativeSucceeded) {
           setStage("uploading");
           setStageMessage("Đang trích các khung hình nét HD từ video...");
-          const extracted = await extractKeyframesFromVideo(videoFile, {
+          const extracted = await extractKeyframesFromVideo(targetFile, {
             onProgress: setUploadPct,
           });
           analyzePayload = {
@@ -903,7 +916,7 @@ export function ContestAssistantApp() {
       } else {
         setStage("uploading");
         setStageMessage("Đang trích các khung hình nét HD từ video...");
-        const extracted = await extractKeyframesFromVideo(videoFile, {
+        const extracted = await extractKeyframesFromVideo(targetFile, {
           onProgress: setUploadPct,
         });
         analyzePayload = {
@@ -1315,8 +1328,9 @@ export function ContestAssistantApp() {
             {!videoFile ? (
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="flex w-full flex-col items-center justify-center px-4 py-9 text-center"
+                onClick={openFilePicker}
+                disabled={isBusy}
+                className="flex w-full flex-col items-center justify-center px-4 py-9 text-center disabled:opacity-50"
               >
                 <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-400">
                   <UploadCloud className="h-7 w-7" />
@@ -1324,7 +1338,10 @@ export function ContestAssistantApp() {
                 <span className="text-sm sm:text-base font-bold text-white">
                   Chạm để chọn hoặc quay video đề thi
                 </span>
-                <span className="mt-1 text-xs text-slate-400">
+                <span className="mt-1 text-xs text-emerald-300 font-medium">
+                  Tự động phân tích & đọc lặp liên tục ngay khi tải lên — không cần ấn thêm nút
+                </span>
+                <span className="mt-1 text-[11px] text-slate-400">
                   MP4, MOV, WebM · Tự trích ảnh nét HD gửi lên DeepSeek Flash / Gemini / GPT-4o
                 </span>
               </button>
@@ -1369,10 +1386,11 @@ export function ContestAssistantApp() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="mt-2.5 text-xs font-semibold text-amber-400 hover:text-amber-300"
+                      onClick={openFilePicker}
+                      disabled={isBusy}
+                      className="mt-2.5 text-xs font-semibold text-amber-400 hover:text-amber-300 disabled:opacity-50"
                     >
-                      Chọn video khác
+                      Chọn video khác (tự phân tích ngay)
                     </button>
                   </div>
                 </div>
@@ -1380,33 +1398,35 @@ export function ContestAssistantApp() {
             )}
           </div>
 
-          {/* Optional instructions + CTA */}
+          {/* Optional instructions + manual re-analyze only when video already selected */}
           <div className="mt-3.5 flex flex-col sm:flex-row gap-2.5">
             <input
               type="text"
               value={extraNote}
               onChange={(e) => setExtraNote(e.target.value)}
-              placeholder="Ghi chú thêm cho AI (tuỳ chọn, VD: Môn Luật Dân sự, chỉ giải câu 1-20...)"
+              placeholder="Ghi chú thêm cho AI (tuỳ chọn, nhập trước khi tải video, VD: Môn Luật Dân sự...)"
               className="flex-1 rounded-xl border border-slate-800 bg-slate-950/80 px-3.5 py-3 text-xs sm:text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
             />
-            <button
-              type="button"
-              onClick={handleAnalyzeVideo}
-              disabled={isBusy || !videoFile}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 px-5 py-3 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 hover:from-amber-400 hover:to-amber-300 active:scale-[0.99] disabled:opacity-45 disabled:cursor-not-allowed transition"
-            >
-              {isBusy ? (
-                <>
-                  <Loader2 className="h-4.5 w-4.5 animate-spin" />
-                  <span>Đang xử lý...</span>
-                </>
-              ) : (
-                <>
-                  <Volume2 className="h-4.5 w-4.5" />
-                  <span>Phân tích & Đọc lặp</span>
-                </>
-              )}
-            </button>
+            {videoFile && (
+              <button
+                type="button"
+                onClick={() => void handleAnalyzeVideo()}
+                disabled={isBusy}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-500/50 bg-amber-500/15 px-4 py-3 text-xs sm:text-sm font-bold text-amber-300 hover:bg-amber-500/25 active:scale-[0.99] disabled:opacity-45 disabled:cursor-not-allowed transition"
+              >
+                {isBusy ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Đang tự phân tích...</span>
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="h-4 w-4" />
+                    <span>Phân tích lại</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
 
           {/* Pipeline Progress Bar */}
