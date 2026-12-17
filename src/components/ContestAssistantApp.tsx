@@ -187,6 +187,7 @@ export function ContestAssistantApp() {
   const [stage, setStage] = useState<PipelineStage>("idle");
   const [stageMessage, setStageMessage] = useState("");
   const [uploadPct, setUploadPct] = useState(0);
+  const [timingSummary, setTimingSummary] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [infoNotice, setInfoNotice] = useState("");
 
@@ -680,9 +681,8 @@ export function ContestAssistantApp() {
       let startedPlayback = false;
       let readyCount = 0;
 
-      for (let i = 0; i < activeList.length; i++) {
+      const synthesizeOne = async (q: ExamQuestion) => {
         if (ttsRunIdRef.current !== runId) return;
-        const q = activeList[i];
         const spokenText = buildSpokenScript(q, readingMode);
 
         try {
@@ -719,6 +719,7 @@ export function ContestAssistantApp() {
           // Single question TTS failed; Web Speech fallback will handle it during playback
         }
 
+        if (ttsRunIdRef.current !== runId) return;
         readyCount++;
         setTtsReadyCount(readyCount);
         setTtsProvidersUsed(Array.from(providersSet));
@@ -727,7 +728,7 @@ export function ContestAssistantApp() {
         );
 
         // Prefetch payoff: start playing Question 1 immediately once ready!
-        if (!startedPlayback && opts?.autoStart) {
+        if (!startedPlayback && q.id === activeList[0]?.id && opts?.autoStart) {
           startedPlayback = true;
           setLoopCounter(1);
           playQuestionByIdRef.current(q.id);
@@ -739,7 +740,27 @@ export function ContestAssistantApp() {
         ) {
           playQuestionByIdRef.current(q.id);
         }
+      };
+
+      // Always synthesize Question 1 first so audio playback begins within ~0.3s!
+      if (activeList.length > 0) {
+        await synthesizeOne(activeList[0]);
       }
+
+      // Remaining questions: concurrency 3 for fast google-vi, concurrency 1 for Edge WebSocket
+      const rest = activeList.slice(1);
+      const concurrency = voice === "google-vi" ? 3 : 1;
+      let cursor = 0;
+      const workers = Array.from(
+        { length: Math.min(concurrency, rest.length) },
+        async () => {
+          while (cursor < rest.length && ttsRunIdRef.current === runId) {
+            const item = rest[cursor++];
+            await synthesizeOne(item);
+          }
+        }
+      );
+      await Promise.all(workers);
 
       if (ttsRunIdRef.current !== runId) return;
       setIsSynthesizing(false);
@@ -807,7 +828,11 @@ export function ContestAssistantApp() {
     stopPlayback();
     setErrorMsg("");
     setInfoNotice("");
+    setTimingSummary("");
     setUploadPct(0);
+
+    const totalStart = performance.now();
+    let prepLabel = "";
 
     try {
       let analyzePayload: Record<string, unknown> = {
@@ -904,10 +929,12 @@ export function ContestAssistantApp() {
 
         if (!nativeSucceeded) {
           setStage("uploading");
-          setStageMessage("Đang trích các khung hình nét HD từ video...");
+          setStageMessage("Đang trích khung hình từ video...");
           const extracted = await extractKeyframesFromVideo(targetFile, {
             onProgress: setUploadPct,
           });
+          prepLabel = `Trích ${extracted.frames.length} ảnh (${formatBytes(extracted.totalBytes)}): ${(extracted.extractMs / 1000).toFixed(1)}s`;
+          setTimingSummary(prepLabel);
           analyzePayload = {
             ...analyzePayload,
             frames: extracted.frames,
@@ -915,10 +942,12 @@ export function ContestAssistantApp() {
         }
       } else {
         setStage("uploading");
-        setStageMessage("Đang trích các khung hình nét HD từ video...");
+        setStageMessage("Đang trích khung hình từ video...");
         const extracted = await extractKeyframesFromVideo(targetFile, {
           onProgress: setUploadPct,
         });
+        prepLabel = `Trích ${extracted.frames.length} ảnh (${formatBytes(extracted.totalBytes)}): ${(extracted.extractMs / 1000).toFixed(1)}s`;
+        setTimingSummary(prepLabel);
         analyzePayload = {
           ...analyzePayload,
           frames: extracted.frames,
@@ -930,6 +959,7 @@ export function ContestAssistantApp() {
         `AI (${settings.model}) đang đọc đề và giải đáp án Pháp luật...`
       );
 
+      const aiWallStart = performance.now();
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -939,6 +969,12 @@ export function ContestAssistantApp() {
       if (!res.ok || !data.questions) {
         throw new Error(data.error || "AI không trả về danh sách câu hỏi.");
       }
+
+      const aiSec = ((performance.now() - aiWallStart) / 1000).toFixed(1);
+      const totalSec = ((performance.now() - totalStart) / 1000).toFixed(1);
+      setTimingSummary(
+        `${prepLabel ? `${prepLabel} · ` : ""}AI giải ${data.questions.length} câu: ${aiSec}s · Tổng: ${totalSec}s`
+      );
 
       setResult(data);
       setQuestions(data.questions);
@@ -1469,6 +1505,12 @@ export function ContestAssistantApp() {
                     }}
                   />
                 </div>
+              )}
+
+              {timingSummary && (
+                <p className="mt-2 text-[11px] font-mono text-slate-400">
+                  ⏱ {timingSummary}
+                </p>
               )}
             </div>
           )}

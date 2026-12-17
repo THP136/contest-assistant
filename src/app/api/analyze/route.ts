@@ -55,6 +55,7 @@ export async function POST(req: NextRequest) {
       cleanupFileName = body.geminiFileName;
     }
 
+    const aiStart = Date.now();
     const parsed =
       provider === "gemini"
         ? await analyzeWithGemini({
@@ -78,6 +79,7 @@ export async function POST(req: NextRequest) {
       ...parsed,
       modelUsed: model,
       providerUsed: provider,
+      aiMs: Date.now() - aiStart,
     };
 
     return NextResponse.json(result);

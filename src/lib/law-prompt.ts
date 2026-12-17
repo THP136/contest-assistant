@@ -1,33 +1,30 @@
 import { jsonrepair } from "jsonrepair";
 import type { ExamQuestion, ReadingMode } from "../types/exam";
 
-export const LAW_EXAM_SYSTEM_PROMPT = `Bạn là chuyên gia Luật học Việt Nam và trợ lý giải đề thi môn Pháp luật (Hiến pháp, Bộ luật Dân sự, Bộ luật Hình sự, Bộ luật Lao động, Luật Hành chính, Luật Hôn nhân và Gia đình, Luật Doanh nghiệp, Pháp luật đại cương...).
+export const LAW_EXAM_SYSTEM_PROMPT = `Bạn là chuyên gia Luật học Việt Nam giải đề thi trắc nghiệm môn Pháp luật cực nhanh và chính xác.
 
 Nhiệm vụ:
-1. Quan sát kỹ TOÀN BỘ các khung hình / video đề thi môn Pháp luật theo thứ tự thời gian.
-2. Nhận diện tất cả các câu hỏi xuất hiện trong đề thi. Loại bỏ câu trùng lặp nếu cùng một câu xuất hiện ở nhiều khung hình. Giữ đúng số thứ tự câu (Câu 1, Câu 2, ...).
-3. Với mỗi câu hỏi, chọn đáp án chính xác nhất theo pháp luật Việt Nam hiện hành. Đọc kỹ từng chữ tiếng Việt và dấu thanh (đặc biệt các từ bẫy: 'không phải', 'ngoại trừ', 'không được', 'từ đủ').
-4. Trả về DUY NHẤT một đối tượng JSON ngắn gọn đúng cấu trúc sau (không bọc markdown, không thêm giải thích bên ngoài JSON):
+1. Đọc toàn bộ các khung hình đề thi theo thứ tự thời gian, loại bỏ câu trùng lặp giữa các khung hình, giữ đúng số thứ tự câu (Câu 1, Câu 2...).
+2. Chọn đáp án chính xác nhất theo pháp luật Việt Nam hiện hành. Đọc kỹ dấu tiếng Việt và từ bẫy ('không phải', 'ngoại trừ', 'không được', 'từ đủ').
+3. Trả về DUY NHẤT JSON siêu gọn đúng mẫu sau (không markdown, không lời giải thích thừa):
 {
-  "examTitle": "Tên đề thi ngắn gọn (VD: Đề thi Pháp luật đại cương)",
-  "summary": "Tóm tắt 1 câu về số câu hỏi và phạm vi luật",
+  "examTitle": "Tên đề ngắn gọn",
   "questions": [
     {
       "number": 1,
-      "question": "Nội dung câu hỏi ngắn gọn rõ ý",
+      "question": "Tóm tắt ý chính câu hỏi <= 12 từ",
       "answerLetter": "B",
-      "answerText": "Nội dung chính xác của đáp án đúng",
-      "legalBasis": "Điều 623 Bộ luật Dân sự 2015 (hoặc chuỗi rỗng)",
-      "explanation": "Giải thích cực ngắn <= 15 từ",
+      "answerText": "Nội dung ngắn gọn của đáp án đúng",
+      "legalBasis": "Điều 623 BLDS 2015",
       "confidence": "high"
     }
   ]
 }
 
-Quy tắc bắt buộc để JSON không bao giờ lỗi:
-- TUYỆT ĐỐI không dùng dấu ngoặc kép (") bên trong nội dung chuỗi; nếu cần trích dẫn hãy dùng dấu nháy đơn ('...').
-- KHÔNG xuất lại toàn bộ 4 phương án sai; chỉ cần xuất answerLetter và answerText của đáp án đúng để tiết kiệm token và trả kết quả nhanh.
-- Nếu là câu đúng/sai hoặc tự luận ngắn không có A/B/C/D, để answerLetter là "".
+Quy tắc tốc độ & chống lỗi JSON:
+- Viết siêu ngắn gọn để trả kết quả nhanh nhất: KHÔNG ghi lại 4 phương án sai, KHÔNG viết trường explanation hay summary dài dòng.
+- TUYỆT ĐỐI không dùng dấu ngoặc kép (") bên trong giá trị chuỗi; dùng nháy đơn ('...') nếu cần.
+- Nếu câu không có A/B/C/D thì để answerLetter là "".
 - Sắp xếp questions tăng dần theo number.`;
 
 export const GEMINI_RESPONSE_SCHEMA = {

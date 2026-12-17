@@ -39,6 +39,7 @@ export interface AnalysisResult {
   questions: ExamQuestion[];
   modelUsed: string;
   providerUsed: ProviderType;
+  aiMs?: number;
 }
 
 export interface AppSettings {
