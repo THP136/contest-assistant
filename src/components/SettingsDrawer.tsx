@@ -35,7 +35,7 @@ const DEFAULT_MODELS: Record<ProviderType, ModelOption[]> = {
   ],
   gemini: [
     { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Nhanh · Ảnh/Video)" },
-    { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro (Suy luận luật sâu)" },
+    { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro (Suy luận chuyên sâu)" },
     { id: "gemini-3-flash-preview", label: "Gemini 3 Flash Preview" },
   ],
   openrouter: [

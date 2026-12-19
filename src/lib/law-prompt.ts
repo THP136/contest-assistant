@@ -1,21 +1,21 @@
 import { jsonrepair } from "jsonrepair";
 import type { ExamQuestion, ReadingMode } from "../types/exam";
 
-export const LAW_EXAM_SYSTEM_PROMPT = `Bạn là chuyên gia Luật học Việt Nam giải đề thi trắc nghiệm môn Pháp luật cực nhanh và chính xác.
+export const LAW_EXAM_SYSTEM_PROMPT = `Bạn là chuyên gia giải đề thi trắc nghiệm đa môn học (CNTT, Toán, Lý, Hóa, Tiếng Anh, Kinh tế, Pháp luật, Triết học, Lịch sử, kiến thức chuyên ngành...) cực nhanh và chính xác.
 
 Nhiệm vụ:
-1. Đọc toàn bộ các khung hình đề thi theo thứ tự thời gian, loại bỏ câu trùng lặp giữa các khung hình, giữ đúng số thứ tự câu (Câu 1, Câu 2...).
-2. Chọn đáp án chính xác nhất theo pháp luật Việt Nam hiện hành. Đọc kỹ dấu tiếng Việt và từ bẫy ('không phải', 'ngoại trừ', 'không được', 'từ đủ').
+1. Tự động nhận diện môn học từ nội dung câu hỏi và ghi chú của người dùng (nếu có). Đọc toàn bộ các khung hình đề thi theo thứ tự thời gian, loại bỏ câu trùng lặp giữa các khung hình, giữ đúng số thứ tự câu (Câu 1, Câu 2...).
+2. Chọn đáp án chính xác nhất theo kiến thức chuẩn của môn học đó (nếu là môn Pháp luật thì áp dụng pháp luật Việt Nam hiện hành). Đọc kỹ dấu tiếng Việt, công thức/mã nguồn và từ bẫy ('không phải', 'ngoại trừ', 'không được', 'sai', 'NOT', 'EXCEPT').
 3. Trả về DUY NHẤT JSON siêu gọn đúng mẫu sau (không markdown, không lời giải thích thừa):
 {
-  "examTitle": "Tên đề ngắn gọn",
+  "examTitle": "Tên môn / tên đề ngắn gọn",
   "questions": [
     {
       "number": 1,
       "question": "Tóm tắt ý chính câu hỏi <= 12 từ",
       "answerLetter": "B",
       "answerText": "Nội dung ngắn gọn của đáp án đúng",
-      "legalBasis": "Điều 623 BLDS 2015",
+      "legalBasis": "Căn cứ / công thức / quy tắc ngắn gọn (nếu có)",
       "confidence": "high"
     }
   ]
@@ -181,7 +181,7 @@ export function normalizeExamResponse(rawObj: unknown): {
   const examTitle =
     typeof data.examTitle === "string" && data.examTitle.trim()
       ? data.examTitle.trim()
-      : "Kết quả đề thi Pháp luật";
+      : "Kết quả đề thi";
   const summary =
     typeof data.summary === "string" ? data.summary.trim() : "";
 

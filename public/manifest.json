@@ -1,7 +1,7 @@
 {
-  "name": "LawVoice — Trợ lý Đề thi Pháp luật",
-  "short_name": "LawVoice",
-  "description": "Phân tích video đề thi môn Pháp luật bằng AI, đọc đáp án lặp liên tục và xuất file MP3/Video về máy.",
+  "name": "Contest Assistant — Trợ lý Giải Đề Mọi Môn Học",
+  "short_name": "Contest Assistant",
+  "description": "Phân tích video đề thi mọi môn học bằng AI, đọc đáp án lặp liên tục và xuất file MP3/Video về máy.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#090D16",

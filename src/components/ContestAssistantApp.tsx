@@ -523,7 +523,7 @@ export function ContestAssistantApp() {
         try {
           navigator.mediaSession.metadata = new MediaMetadata({
             title: `Câu ${target.number}: Đáp án ${target.answerLetter || target.answerText}`,
-            artist: resultRef.current?.examTitle || "LawVoice Pháp Luật",
+            artist: resultRef.current?.examTitle || "Contest Assistant",
             album: `Lặp liên tục · ${settingsRef.current.readingMode}`,
           });
         } catch {
@@ -823,7 +823,7 @@ export function ContestAssistantApp() {
   const handleAnalyzeVideo = async (overrideFile?: File) => {
     const targetFile = overrideFile ?? videoFile;
     if (!targetFile) {
-      setErrorMsg("Hãy chọn hoặc quay một video đề thi môn Pháp luật trước.");
+      setErrorMsg("Hãy chọn hoặc quay một video đề thi trước.");
       return;
     }
 
@@ -968,7 +968,7 @@ export function ContestAssistantApp() {
 
       setStage("analyzing");
       setStageMessage(
-        `AI (${settings.model}) đang đọc đề và giải đáp án Pháp luật...`
+        `AI (${settings.model}) đang đọc đề và giải đáp án...`
       );
 
       const aiWallStart = performance.now();
@@ -1011,7 +1011,7 @@ export function ContestAssistantApp() {
     unlockMediaForMobile();
     stopPlayback();
     setErrorMsg("");
-    setInfoNotice("Đang chạy bộ đề Pháp luật mẫu (5 câu) để bạn test giọng đọc & xuất file.");
+    setInfoNotice("Đang chạy bộ đề mẫu (5 câu) để bạn test giọng đọc & xuất file.");
 
     const demoResult: AnalysisResult = {
       ...DEMO_LAW_EXAM,
@@ -1155,7 +1155,7 @@ export function ContestAssistantApp() {
       const shared = await shareFileToPhone(
         built.blob,
         fileName,
-        result?.examTitle || "Kết quả đề thi Pháp luật"
+        result?.examTitle || "Kết quả đề thi"
       );
       if (!shared) triggerBrowserDownload(built.blob, fileName);
     } catch {
@@ -1286,10 +1286,10 @@ export function ContestAssistantApp() {
             </div>
             <div>
               <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-white">
-                LawVoice
+                Contest Assistant
               </h1>
               <p className="text-[11px] text-slate-400 hidden sm:block">
-                Giải video đề Pháp luật · Đọc lặp liên tục · Xuất MP3 & Video
+                Giải video đề thi mọi môn · Đọc lặp liên tục · Xuất MP3 & Video
               </p>
             </div>
           </div>
@@ -1331,7 +1331,7 @@ export function ContestAssistantApp() {
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h2 className="text-base sm:text-lg font-bold text-white">
-                Gửi video đề thi môn Pháp luật
+                Gửi video đề thi
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
                 Hỗ trợ quay màn hình hoặc quay camera điện thoại · Model:{" "}
@@ -1461,7 +1461,7 @@ export function ContestAssistantApp() {
               type="text"
               value={extraNote}
               onChange={(e) => setExtraNote(e.target.value)}
-              placeholder="Ghi chú thêm cho AI (tuỳ chọn, nhập trước khi tải video, VD: Môn Luật Dân sự...)"
+              placeholder="Ghi chú thêm cho AI (tuỳ chọn, nhập trước khi tải video, VD: Môn CNTT, Tiếng Anh, Toán, Pháp luật...)"
               className="flex-1 rounded-xl border border-slate-800 bg-slate-950/80 px-3.5 py-3 text-xs sm:text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
             />
             {videoFile && (
@@ -1707,7 +1707,7 @@ export function ContestAssistantApp() {
                       [
                         { id: "letter-only", label: "Chỉ chữ" },
                         { id: "standard", label: "Chuẩn" },
-                        { id: "detailed", label: "Đủ luật" },
+                        { id: "detailed", label: "Đầy đủ" },
                       ] as const
                     ).map((m) => (
                       <button

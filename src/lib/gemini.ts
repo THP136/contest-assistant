@@ -237,8 +237,8 @@ export async function analyzeWithGemini(params: {
   }
 
   const userPrompt = params.extraInstructions?.trim()
-    ? `Hãy phân tích toàn bộ đề thi môn Pháp luật trong tài liệu đính kèm và trả về JSON đúng cấu trúc.\nGhi chú thêm từ người dùng: ${params.extraInstructions.trim()}`
-    : "Hãy phân tích toàn bộ đề thi môn Pháp luật trong video/ảnh đính kèm, tìm đáp án chính xác nhất cho từng câu hỏi và trả về JSON đúng cấu trúc.";
+    ? `Hãy phân tích toàn bộ đề thi trong tài liệu đính kèm (tự động nhận diện đúng môn học) và trả về JSON đúng cấu trúc.\nGhi chú thêm từ người dùng: ${params.extraInstructions.trim()}`
+    : "Hãy phân tích toàn bộ đề thi trong video/ảnh đính kèm (tự động nhận diện đúng môn học), tìm đáp án chính xác nhất cho từng câu hỏi và trả về JSON đúng cấu trúc.";
 
   parts.push({ text: userPrompt });
 
@@ -402,8 +402,8 @@ export async function analyzeWithOpenAICompatible(params: {
     {
       type: "text",
       text: params.extraInstructions?.trim()
-        ? `Hãy phân tích toàn bộ đề thi môn Pháp luật trong các khung hình theo thứ tự thời gian sau và trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm lời giải thích ngoài JSON).\nGhi chú thêm: ${params.extraInstructions.trim()}`
-        : "Hãy phân tích toàn bộ đề thi môn Pháp luật trong các khung hình theo thứ tự thời gian sau, loại bỏ câu trùng lặp, giải đáp án chính xác và trả về DUY NHẤT một đối tượng JSON hợp lệ.",
+        ? `Hãy phân tích toàn bộ đề thi trong các khung hình theo thứ tự thời gian sau (tự động nhận diện đúng môn học) và trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm lời giải thích ngoài JSON).\nGhi chú thêm: ${params.extraInstructions.trim()}`
+        : "Hãy phân tích toàn bộ đề thi trong các khung hình theo thứ tự thời gian sau (tự động nhận diện đúng môn học), loại bỏ câu trùng lặp, giải đáp án chính xác và trả về DUY NHẤT một đối tượng JSON hợp lệ.",
     },
     ...params.frames.map((frame) => ({
       type: "image_url",
@@ -429,7 +429,7 @@ export async function analyzeWithOpenAICompatible(params: {
   };
   if (params.provider === "openrouter") {
     headers["HTTP-Referer"] = "https://contest-assistant.vercel.app";
-    headers["X-Title"] = "LawVoice Contest Assistant";
+    headers["X-Title"] = "Contest Assistant";
   }
 
   const callChat = async (disableThinking: boolean) => {

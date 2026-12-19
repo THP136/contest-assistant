@@ -15,9 +15,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LawVoice — Trợ lý Giải Đề Pháp Luật & Đọc Lặp Liên Tục",
+  title: "Contest Assistant — Trợ lý Giải Đề Mọi Môn Học & Đọc Lặp Liên Tục",
   description:
-    "Gửi video đề thi môn Pháp luật, AI tự giải đáp án, đọc thành tiếng lặp lại liên tục và xuất file âm thanh MP3 / Video về máy.",
+    "Gửi video đề thi bất kỳ môn học nào, AI tự giải đáp án chính xác, đọc thành tiếng lặp lại liên tục và xuất file âm thanh MP3 / Video về máy.",
   manifest: "/manifest.json",
   icons: {
     icon: "/favicon.png",
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "LawVoice",
+    title: "Contest Assistant",
   },
 };
 

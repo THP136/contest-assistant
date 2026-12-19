@@ -117,7 +117,7 @@ function drawQuestionSlide(
   // Header
   ctx.fillStyle = "#94A3B8";
   ctx.font = "600 24px -apple-system, BlinkMacSystemFont, sans-serif";
-  ctx.fillText("LAWVOICE · ĐÁP ÁN PHÁP LUẬT", 48, 72);
+  ctx.fillText("CONTEST ASSISTANT · ĐÁP ÁN ĐỀ THI", 48, 72);
 
   // Counter pill top-right
   const badgeText = `CÂU ${index + 1} / ${total}`;
@@ -196,7 +196,7 @@ function drawQuestionSlide(
     ctx.font = "600 26px -apple-system, BlinkMacSystemFont, sans-serif";
     const basisLines = wrapText(
       ctx,
-      `Căn cứ: ${question.legalBasis}`,
+      `Cơ sở: ${question.legalBasis}`,
       width - 160,
       2
     );
