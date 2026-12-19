@@ -19,6 +19,10 @@ export const metadata: Metadata = {
   description:
     "Gửi video đề thi môn Pháp luật, AI tự giải đáp án, đọc thành tiếng lặp lại liên tục và xuất file âm thanh MP3 / Video về máy.",
   manifest: "/manifest.json",
+  icons: {
+    icon: "/favicon.png",
+    apple: "/favicon.png",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
